@@ -1,473 +1,441 @@
-import React, { useState } from 'react'
-import { motion } from 'framer-motion'
-import { 
-  BookOpen, 
-  Play, 
-  Pause, 
-  CheckCircle, 
-  Clock, 
-  Star, 
-  Download, 
-  Share2, 
-  Bookmark,
-  ChevronRight,
-  ChevronDown,
-  Users,
-  Target,
-  Award,
-  Lightbulb,
-  BarChart3
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { Badge } from '@/components/ui/badge'
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { ChevronDown, ChevronRight, Play, BookOpen, Video as VideoIcon, Music, FileText, ArrowLeft } from 'lucide-react';
+import Navbar from '../components/Navbar';
+import Sidebar from '../components/Sidebar';
+import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { shellService } from '../services/shellService';
+import { LearningModule, Topic, Subtopic, ContentItem, Video, Audio } from '../services/adminService';
 
-const LearningModulePage: React.FC = () => {
-  const [currentModule, setCurrentModule] = useState(0)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [totalTime, setTotalTime] = useState(1800) // 30 minutes in seconds
-  const [expandedSections, setExpandedSections] = useState<number[]>([0])
+interface TopicWithSubtopics extends Topic {
+  subtopics: (Subtopic & {
+    content: ContentItem | null;
+    videos: Video[];
+    audios: Audio[];
+  })[];
+}
 
-  const modules = [
-    {
-      id: 1,
-      title: 'Financial Accounting Fundamentals',
-      description: 'Master the basics of financial accounting, including double-entry bookkeeping, financial statements, and accounting principles.',
-      duration: '2 hours',
-      lessons: 12,
-      difficulty: 'Beginner',
-      rating: 4.8,
-      students: 1247,
-      progress: 65,
-      sections: [
-        {
-          title: 'Introduction to Accounting',
-          lessons: [
-            { title: 'What is Accounting?', duration: '15 min', completed: true },
-            { title: 'The Accounting Equation', duration: '20 min', completed: true },
-            { title: 'Double-Entry Bookkeeping', duration: '25 min', completed: false }
-          ]
-        },
-        {
-          title: 'Financial Statements',
-          lessons: [
-            { title: 'Balance Sheet Basics', duration: '30 min', completed: false },
-            { title: 'Income Statement', duration: '25 min', completed: false },
-            { title: 'Cash Flow Statement', duration: '35 min', completed: false }
-          ]
-        },
-        {
-          title: 'Accounting Principles',
-          lessons: [
-            { title: 'GAAP Principles', duration: '20 min', completed: false },
-            { title: 'Accrual vs Cash Basis', duration: '15 min', completed: false },
-            { title: 'Revenue Recognition', duration: '25 min', completed: false }
-          ]
-        }
-      ]
-    },
-    {
-      id: 2,
-      title: 'Managerial Accounting',
-      description: 'Learn cost accounting, budgeting, and decision-making tools for business management.',
-      duration: '3 hours',
-      lessons: 15,
-      difficulty: 'Intermediate',
-      rating: 4.6,
-      students: 892,
-      progress: 0,
-      sections: [
-        {
-          title: 'Cost Concepts',
-          lessons: [
-            { title: 'Fixed vs Variable Costs', duration: '20 min', completed: false },
-            { title: 'Direct vs Indirect Costs', duration: '25 min', completed: false },
-            { title: 'Cost Behavior Analysis', duration: '30 min', completed: false }
-          ]
-        }
-      ]
+interface ModuleWithTopics extends LearningModule {
+  topics: TopicWithSubtopics[];
+}
+
+export default function LearningModulePage() {
+  const { module: moduleId } = useParams<{ module: string }>();
+  const { user } = useAuth();
+  const { isDarkMode } = useTheme();
+  const [module, setModule] = useState<ModuleWithTopics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [expandedTopics, setExpandedTopics] = useState<string[]>([]);
+  const [expandedSubtopics, setExpandedSubtopics] = useState<string[]>([]);
+  const [selectedSubtopic, setSelectedSubtopic] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (moduleId) {
+      loadModuleData();
     }
-  ]
+  }, [moduleId]);
 
-  const currentModuleData = modules[currentModule]
+  const loadModuleData = async () => {
+    try {
+      setLoading(true);
+      const moduleData = await shellService.getCompleteModuleStructure(moduleId!);
+      setModule(moduleData);
+      
+      // Auto-expand first topic and subtopic
+      if (moduleData && moduleData.topics && moduleData.topics.length > 0) {
+        const firstTopic = moduleData.topics[0];
+        setExpandedTopics([firstTopic.id!]);
+        
+        if (firstTopic.subtopics && firstTopic.subtopics.length > 0) {
+          const firstSubtopic = firstTopic.subtopics[0];
+          setExpandedSubtopics([firstSubtopic.id!]);
+          setSelectedSubtopic(firstSubtopic.id!);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading module data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const toggleSection = (sectionIndex: number) => {
-    setExpandedSections(prev => 
-      prev.includes(sectionIndex) 
-        ? prev.filter(i => i !== sectionIndex)
-        : [...prev, sectionIndex]
-    )
+  const toggleTopic = (topicId: string) => {
+    setExpandedTopics(prev =>
+      prev.includes(topicId)
+        ? prev.filter(id => id !== topicId)
+        : [...prev, topicId]
+    );
+  };
+
+  const toggleSubtopic = (subtopicId: string) => {
+    setExpandedSubtopics(prev =>
+      prev.includes(subtopicId)
+        ? prev.filter(id => id !== subtopicId)
+        : [...prev, subtopicId]
+    );
+  };
+
+  const selectSubtopic = (subtopicId: string) => {
+    setSelectedSubtopic(subtopicId);
+  };
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+      active: 'default',
+      inactive: 'secondary',
+      draft: 'outline'
+    };
+    return <Badge variant={variants[status] || 'outline'}>{status}</Badge>;
+  };
+
+  const extractYouTubeVideoId = (url: string): string | null => {
+    const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+    const match = url.match(regex);
+    return match ? match[1] : null;
+  };
+
+  const renderVideoPlayer = (video: Video) => {
+    const videoId = extractYouTubeVideoId(video.url);
+    
+    if (videoId) {
+      return (
+        <div key={video.id} className="mb-6">
+          <h4 className="text-lg font-semibold mb-2">{video.title || 'Video'}</h4>
+          {video.description && (
+            <p className="text-gray-600 mb-3">{video.description}</p>
+          )}
+          <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+            <iframe
+              className="absolute top-0 left-0 w-full h-full rounded-lg"
+              src={`https://www.youtube.com/embed/${videoId}`}
+              title={video.title || 'Video'}
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      );
+    } else {
+      return (
+        <div key={video.id} className="mb-6">
+          <h4 className="text-lg font-semibold mb-2">{video.title || 'Video'}</h4>
+          {video.description && (
+            <p className="text-gray-600 mb-3">{video.description}</p>
+          )}
+          <video
+            className="w-full rounded-lg"
+            controls
+            src={video.url}
+          >
+            Your browser does not support the video tag.
+          </video>
+        </div>
+      );
+    }
+  };
+
+  const renderAudioPlayer = (audio: Audio) => {
+    return (
+      <div key={audio.id} className="mb-6">
+        <h4 className="text-lg font-semibold mb-2">{audio.title || 'Audio'}</h4>
+        {audio.description && (
+          <p className="text-gray-600 mb-3">{audio.description}</p>
+        )}
+        <audio
+          className="w-full"
+          controls
+          src={audio.url}
+        >
+          Your browser does not support the audio tag.
+        </audio>
+      </div>
+    );
+  };
+
+  const getSelectedSubtopicData = () => {
+    if (!module || !selectedSubtopic) return null;
+    
+    for (const topic of module.topics) {
+      for (const subtopic of topic.subtopics) {
+        if (subtopic.id === selectedSubtopic) {
+          return subtopic;
+        }
+      }
+    }
+    return null;
+  };
+
+  const selectedSubtopicData = getSelectedSubtopicData();
+
+  if (loading) {
+    return (
+      <div className={`min-h-screen ${
+        isDarkMode 
+          ? 'bg-gradient-to-br from-[#0F0F1F] via-[#181A24] to-[#2E2F36]' 
+          : 'bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100'
+      }`}>
+        <Navbar />
+        <div className="flex">
+          <Sidebar />
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className={`${isDarkMode ? 'text-white' : 'text-gray-600'}`}>Loading learning module...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
-
-  const handlePlayPause = () => {
-    setIsPlaying(!isPlaying)
-  }
-
-  const handleLessonClick = (sectionIndex: number, lessonIndex: number) => {
-    // Handle lesson selection
-    console.log(`Selected lesson: ${sectionIndex}-${lessonIndex}`)
+  if (!module) {
+    return (
+      <div className={`min-h-screen ${
+        isDarkMode 
+          ? 'bg-gradient-to-br from-[#0F0F1F] via-[#181A24] to-[#2E2F36]' 
+          : 'bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100'
+      }`}>
+        <Navbar />
+        <div className="flex">
+          <Sidebar />
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center">
+              <BookOpen className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+              <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'} mb-2`}>
+                Module Not Found
+              </h2>
+              <p className={`${isDarkMode ? 'text-gray-300' : 'text-gray-600'} mb-4`}>
+                The learning module you're looking for doesn't exist or is not available.
+              </p>
+              <Link to="/dashboard">
+                <Button>Back to Dashboard</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mb-8"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                Learning Modules
-              </h1>
-              <p className="text-gray-600 dark:text-gray-400">
-                Master B.Com concepts with our comprehensive learning modules
-              </p>
+    <div className={`min-h-screen ${
+      isDarkMode 
+        ? 'bg-gradient-to-br from-[#0F0F1F] via-[#181A24] to-[#2E2F36]' 
+        : 'bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100'
+    }`}>
+      <Navbar />
+      
+      <div className="flex">
+        <Sidebar />
+        
+        <main className="flex-1 p-6">
+          {/* Header */}
+          <div className="mb-8">
+            <div className="flex items-center space-x-4 mb-4">
+              <Link to="/dashboard">
+                <Button variant="ghost" size="sm">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Dashboard
+                </Button>
+              </Link>
             </div>
-            <div className="flex items-center space-x-2">
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Download
-              </Button>
-              <Button variant="outline" size="sm">
-                <Share2 className="w-4 h-4 mr-2" />
-                Share
-              </Button>
+            
+            <div className="space-y-2">
+              <h1 className={`text-3xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                {module.title}
+              </h1>
+              <p className={`${isDarkMode ? 'text-[#CFCFCF]' : 'text-gray-600'} text-lg`}>
+                {module.description}
+              </p>
+              <div className="flex items-center space-x-4">
+                {getStatusBadge(module.status)}
+                <span className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                  {module.topics.length} topics
+                </span>
+              </div>
             </div>
           </div>
-        </motion.div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Current Module */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-            >
-              <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Topics Navigation */}
+            <div className="lg:col-span-1">
+              <Card className={
+                isDarkMode 
+                  ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                  : 'bg-white/70 border-blue-200'
+              }>
                 <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {currentModuleData.title}
-                      </CardTitle>
-                      <CardDescription className="text-gray-600 dark:text-gray-400 mt-2">
-                        {currentModuleData.description}
-                      </CardDescription>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                        {currentModuleData.difficulty}
-                      </Badge>
-                      <Button variant="ghost" size="sm">
-                        <Bookmark className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {/* Video Player Placeholder */}
-                  <div className="relative bg-gray-900 rounded-lg aspect-video mb-6">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="text-center text-white">
-                        <BookOpen className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                        <p className="text-lg font-medium">Video Player</p>
-                        <p className="text-sm opacity-75">Interactive learning content will appear here</p>
-                      </div>
-                    </div>
-                    {/* Video Controls */}
-                    <div className="absolute bottom-4 left-4 right-4">
-                      <div className="bg-black/50 backdrop-blur-sm rounded-lg p-3">
-                        <div className="flex items-center space-x-4">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={handlePlayPause}
-                            className="text-white hover:bg-white/20"
-                          >
-                            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                          </Button>
-                          <div className="flex-1">
-                            <div className="flex items-center justify-between text-xs text-white mb-1">
-                              <span>{formatTime(currentTime)}</span>
-                              <span>{formatTime(totalTime)}</span>
-                            </div>
-                            <Progress value={(currentTime / totalTime) * 100} className="h-1" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Module Stats */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {currentModuleData.lessons}
-                      </div>
-                      <div className="text-sm text-gray-600 dark:text-gray-400">Lessons</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {currentModuleData.duration}
-                      </div>
-                      <div className="text-sm text-gray-600 dark:text-gray-400">Duration</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {currentModuleData.rating}
-                      </div>
-                      <div className="text-sm text-gray-600 dark:text-gray-400">Rating</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {currentModuleData.students}
-                      </div>
-                      <div className="text-sm text-gray-600 dark:text-gray-400">Students</div>
-                    </div>
-                  </div>
-
-                  {/* Progress */}
-                  <div className="mb-6">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Progress
-                      </span>
-                      <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {currentModuleData.progress}% Complete
-                      </span>
-                    </div>
-                    <Progress value={currentModuleData.progress} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Course Content */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-            >
-              <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-xl font-bold text-gray-900 dark:text-white">
-                    Course Content
+                  <CardTitle className={`${isDarkMode ? 'text-white' : 'text-gray-900'} flex items-center space-x-2`}>
+                    <BookOpen className="h-5 w-5" />
+                    <span>Topics</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {currentModuleData.sections.map((section, sectionIndex) => (
-                      <div key={sectionIndex} className="border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="space-y-2">
+                    {module.topics.map((topic) => (
+                      <div key={topic.id} className="space-y-1">
                         <button
-                          onClick={() => toggleSection(sectionIndex)}
-                          className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                          onClick={() => toggleTopic(topic.id!)}
+                          className={`w-full flex items-center justify-between p-3 rounded-lg transition-all ${
+                            isDarkMode 
+                              ? 'text-[#CFCFCF] hover:text-[#00FFD6] hover:bg-[#2E2F36]/50' 
+                              : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
+                          }`}
                         >
-                          <div className="flex items-center space-x-3">
-                            {expandedSections.includes(sectionIndex) ? (
-                              <ChevronDown className="w-5 h-5 text-gray-500" />
-                            ) : (
-                              <ChevronRight className="w-5 h-5 text-gray-500" />
-                            )}
-                            <div>
-                              <h3 className="font-semibold text-gray-900 dark:text-white">
-                                {section.title}
-                              </h3>
-                              <p className="text-sm text-gray-600 dark:text-gray-400">
-                                {section.lessons.length} lessons
-                              </p>
-                            </div>
-                          </div>
+                          <span className="font-medium">{topic.title}</span>
+                          {expandedTopics.includes(topic.id!) ? (
+                            <ChevronDown size={16} />
+                          ) : (
+                            <ChevronRight size={16} />
+                          )}
                         </button>
                         
-                        {expandedSections.includes(sectionIndex) && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.3 }}
-                            className="border-t border-gray-200 dark:border-gray-700"
-                          >
-                            <div className="p-4 space-y-2">
-                              {section.lessons.map((lesson, lessonIndex) => (
-                                <button
-                                  key={lessonIndex}
-                                  onClick={() => handleLessonClick(sectionIndex, lessonIndex)}
-                                  className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                                >
-                                  <div className="flex items-center space-x-3">
-                                    {lesson.completed ? (
-                                      <CheckCircle className="w-5 h-5 text-green-500" />
-                                    ) : (
-                                      <div className="w-5 h-5 border-2 border-gray-300 dark:border-gray-600 rounded-full" />
-                                    )}
-                                    <span className="text-gray-900 dark:text-white">
-                                      {lesson.title}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center space-x-2">
-                                    <Clock className="w-4 h-4 text-gray-500" />
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">
-                                      {lesson.duration}
-                                    </span>
-                                  </div>
-                                </button>
-                              ))}
-                            </div>
-                          </motion.div>
+                        {expandedTopics.includes(topic.id!) && (
+                          <div className="ml-4 space-y-1">
+                            {topic.subtopics.map((subtopic) => (
+                              <button
+                                key={subtopic.id}
+                                onClick={() => {
+                                  toggleSubtopic(subtopic.id!);
+                                  selectSubtopic(subtopic.id!);
+                                }}
+                                className={`w-full flex items-center justify-between p-2 rounded-md transition-all text-sm ${
+                                  selectedSubtopic === subtopic.id
+                                    ? isDarkMode 
+                                      ? 'text-[#00FFD6] bg-[#00FFD6]/10' 
+                                      : 'text-blue-600 bg-blue-100'
+                                    : isDarkMode 
+                                      ? 'text-[#CFCFCF] hover:text-[#A8FF00] hover:bg-[#2E2F36]/30' 
+                                      : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
+                                }`}
+                              >
+                                <span>{subtopic.title}</span>
+                                                                 <div className="flex items-center space-x-1">
+                                   {subtopic.content && <FileText size={12} />}
+                                   {subtopic.videos.length > 0 && <VideoIcon size={12} />}
+                                   {subtopic.audios.length > 0 && <Music size={12} />}
+                                 </div>
+                              </button>
+                            ))}
+                          </div>
                         )}
                       </div>
                     ))}
                   </div>
                 </CardContent>
               </Card>
-            </motion.div>
+            </div>
+
+            {/* Content Display */}
+            <div className="lg:col-span-2">
+              {selectedSubtopicData ? (
+                <div className="space-y-6">
+                  {/* Subtopic Header */}
+                  <Card className={
+                    isDarkMode 
+                      ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                      : 'bg-white/70 border-blue-200'
+                  }>
+                    <CardHeader>
+                      <CardTitle className={`${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                        {selectedSubtopicData.title}
+                      </CardTitle>
+                      {selectedSubtopicData.description && (
+                        <p className={`${isDarkMode ? 'text-[#CFCFCF]' : 'text-gray-600'}`}>
+                          {selectedSubtopicData.description}
+                        </p>
+                      )}
+                    </CardHeader>
+                  </Card>
+
+                  {/* Text Content */}
+                  {selectedSubtopicData.content && (
+                    <Card className={
+                      isDarkMode 
+                        ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                        : 'bg-white/70 border-blue-200'
+                    }>
+                      <CardHeader>
+                        <CardTitle className={`${isDarkMode ? 'text-white' : 'text-gray-900'} flex items-center space-x-2`}>
+                          <FileText className="h-5 w-5" />
+                          <span>Content</span>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div 
+                          className={`prose max-w-none ${isDarkMode ? 'prose-invert' : ''}`}
+                          dangerouslySetInnerHTML={{ __html: selectedSubtopicData.content.text }}
+                        />
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Videos */}
+                  {selectedSubtopicData.videos.length > 0 && (
+                    <Card className={
+                      isDarkMode 
+                        ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                        : 'bg-white/70 border-blue-200'
+                    }>
+                      <CardHeader>
+                                                 <CardTitle className={`${isDarkMode ? 'text-white' : 'text-gray-900'} flex items-center space-x-2`}>
+                           <VideoIcon className="h-5 w-5" />
+                           <span>Videos ({selectedSubtopicData.videos.length})</span>
+                         </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-6">
+                          {selectedSubtopicData.videos.map(renderVideoPlayer)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Audios */}
+                  {selectedSubtopicData.audios.length > 0 && (
+                    <Card className={
+                      isDarkMode 
+                        ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                        : 'bg-white/70 border-blue-200'
+                    }>
+                      <CardHeader>
+                        <CardTitle className={`${isDarkMode ? 'text-white' : 'text-gray-900'} flex items-center space-x-2`}>
+                          <Music className="h-5 w-5" />
+                          <span>Audios ({selectedSubtopicData.audios.length})</span>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-6">
+                          {selectedSubtopicData.audios.map(renderAudioPlayer)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              ) : (
+                <Card className={
+                  isDarkMode 
+                    ? 'bg-[#2E2F36]/50 border-[#00FFD6]/20' 
+                    : 'bg-white/70 border-blue-200'
+                }>
+                  <CardContent className="text-center py-12">
+                    <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                    <p className={`${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>
+                      Select a subtopic to view its content
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Module Navigation */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-            >
-              <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg font-bold text-gray-900 dark:text-white">
-                    All Modules
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {modules.map((module, index) => (
-                      <button
-                        key={module.id}
-                        onClick={() => setCurrentModule(index)}
-                        className={`w-full text-left p-3 rounded-lg transition-all ${
-                          currentModule === index
-                            ? 'bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800'
-                            : 'hover:bg-gray-50 dark:hover:bg-gray-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold text-gray-900 dark:text-white">
-                            {module.title}
-                          </h3>
-                          <Badge variant="secondary" className="text-xs">
-                            {module.difficulty}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center space-x-4 text-sm text-gray-600 dark:text-gray-400">
-                          <span className="flex items-center">
-                            <Clock className="w-3 h-3 mr-1" />
-                            {module.duration}
-                          </span>
-                          <span className="flex items-center">
-                            <BookOpen className="w-3 h-3 mr-1" />
-                            {module.lessons} lessons
-                          </span>
-                        </div>
-                        <div className="mt-2">
-                          <Progress value={module.progress} className="h-1" />
-                          <span className="text-xs text-gray-500 mt-1 block">
-                            {module.progress}% complete
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Learning Stats */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-            >
-              <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg font-bold text-gray-900 dark:text-white">
-                    Your Progress
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Modules Completed</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">3/8</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Total Study Time</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">12h 30m</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Current Streak</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">7 days</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Average Score</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">87%</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Quick Actions */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.5 }}
-            >
-              <Card className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg font-bold text-gray-900 dark:text-white">
-                    Quick Actions
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <Button variant="outline" className="w-full justify-start">
-                      <Target className="w-4 h-4 mr-2" />
-                      Take Quiz
-                    </Button>
-                    <Button variant="outline" className="w-full justify-start">
-                      <Lightbulb className="w-4 h-4 mr-2" />
-                      Practice Exercises
-                    </Button>
-                    <Button variant="outline" className="w-full justify-start">
-                      <BarChart3 className="w-4 h-4 mr-2" />
-                      View Analytics
-                    </Button>
-                    <Button variant="outline" className="w-full justify-start">
-                      <Award className="w-4 h-4 mr-2" />
-                      Earn Certificates
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </div>
-        </div>
+        </main>
       </div>
     </div>
-  )
+  );
 }
-
-export default LearningModulePage

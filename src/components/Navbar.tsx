@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, BookOpen, Target, Search, Bell, User, LogOut, Sun, Moon } from 'lucide-react';
+import { Home, BookOpen, Target, Search, Bell, User, LogOut, Sun, Moon, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../contexts/AuthContext';
+import { useAdminAuth } from '../contexts/AdminAuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { isAdmin } = useAdminAuth();
   const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -79,6 +81,16 @@ export default function Navbar() {
               <Bell size={20} />
             </Button>
             <div className="flex items-center space-x-2">
+              {user && isAdmin && (
+                <Link to="/admin" className={`flex items-center space-x-2 ${
+                  isDarkMode 
+                    ? 'text-[#00FFD6] hover:text-[#A8FF00]' 
+                    : 'text-blue-600 hover:text-indigo-600'
+                } transition-colors`}>
+                  <Shield size={20} />
+                  <span className="hidden sm:block">Admin Panel</span>
+                </Link>
+              )}
               <Link to="/profile" className={`flex items-center space-x-2 ${
                 isDarkMode 
                   ? 'text-[#CFCFCF] hover:text-[#00FFD6]' 

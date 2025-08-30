@@ -1,0 +1,45 @@
+// Quick Fix for Firebase Rules - TEMPORARY FOR TESTING ONLY
+// This script provides instructions to temporarily allow read access
+
+console.log('🚨 FIREBASE RULES QUICK FIX');
+console.log('=' .repeat(50));
+console.log('');
+console.log('The current Firebase security rules are blocking read access.');
+console.log('To fix this temporarily for testing, follow these steps:');
+console.log('');
+console.log('1️⃣ Go to Firebase Console:');
+console.log('   https://console.firebase.google.com/project/bcombuddyshelladmin-01');
+console.log('');
+console.log('2️⃣ Navigate to Firestore Database > Rules');
+console.log('');
+console.log('3️⃣ Replace the current rules with this TEMPORARY version:');
+console.log('');
+console.log('rules_version = \'2\';');
+console.log('service cloud.firestore {');
+console.log('  match /databases/{database}/documents {');
+console.log('    // TEMPORARY: Allow all read access for testing');
+console.log('    match /{document=**} {');
+console.log('      allow read: if true;');
+console.log('      allow write: if request.auth != null;');
+console.log('    }');
+console.log('  }');
+console.log('}');
+console.log('');
+console.log('4️⃣ Click "Publish" to deploy the rules');
+console.log('');
+console.log('⚠️  WARNING: This is for testing only!');
+console.log('   Do not use these rules in production.');
+console.log('');
+console.log('5️⃣ After testing, restore the original rules:');
+console.log('   - Copy the rules from firestore.rules file');
+console.log('   - Deploy them to Firebase');
+console.log('');
+console.log('🔧 Alternative: Install Firebase CLI');
+console.log('npm install -g firebase-tools');
+console.log('firebase login');
+console.log('firebase deploy --only firestore:rules');
+console.log('');
+console.log('📋 After fixing rules, run:');
+console.log('node setup-sample-data.js');
+console.log('');
+console.log('✅ Then test the application at: http://localhost:5174');
